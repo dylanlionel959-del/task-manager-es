@@ -220,6 +220,7 @@ fun TaskManagerRoot(viewModel: TaskViewModel) {
               refreshIntervalMs = uiState.prefs.refreshIntervalMs,
               paused = uiState.prefs.paused,
               overlayActive = uiState.overlayActive,
+              onTestAndStartShizuku = viewModel::testAndStartShizuku,
               onRequestShizukuPermission = viewModel::requestShizukuPermission,
               onOpenShizukuApp = viewModel::openShizukuApp,
               onToggleOverlay = ::toggleOverlay,
@@ -251,6 +252,8 @@ fun TaskManagerRoot(viewModel: TaskViewModel) {
                 MainTab.SETTINGS ->
                   SettingsScreen(
                     uiState = uiState,
+                    onTestAndStartShizuku = viewModel::testAndStartShizuku,
+                    onOpenShizukuApp = viewModel::openShizukuApp,
                     onOpenLimitsManager = viewModel::openLimitsManager,
                     onOpenHistory = viewModel::openHistorySheet,
                     onOpenWhitelist = viewModel::openWhitelistSheet,

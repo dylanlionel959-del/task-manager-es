@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ fun TaskManagerTopBar(
   refreshIntervalMs: Int,
   paused: Boolean,
   overlayActive: Boolean,
+  onTestAndStartShizuku: () -> Unit,
   onRequestShizukuPermission: () -> Unit,
   onOpenShizukuApp: () -> Unit,
   onToggleOverlay: () -> Unit,
@@ -207,19 +209,18 @@ fun TaskManagerTopBar(
         }
       }
 
-      if (shizuku.status != ShizukuStatus.CONNECTED) {
-        Spacer(Modifier.size(4.dp))
-        Row(
+      if (shizuku.status != ShizukuStatus.CONNECTED || !shizuku.serviceBound) {
+        Spacer(Modifier.size(6.dp))
+        Column(
           modifier =
             Modifier.fillMaxWidth()
               .clip(RoundedCornerShape(8.dp))
               .background(statusColor.copy(alpha = 0.12f))
               .border(0.8.dp, statusColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-              .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
+              .padding(horizontal = 10.dp, vertical = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
               imageVector = Icons.Rounded.Shield,
               contentDescription = null,
@@ -229,30 +230,63 @@ fun TaskManagerTopBar(
             Spacer(Modifier.width(6.dp))
             Text(
               text =
-                when (shizuku.status) {
-                  ShizukuStatus.NO_PERMISSION -> "Concede permiso a Shizuku para leer RAM por proceso."
-                  ShizukuStatus.NOT_INSTALLED -> "Modo seguro: instala Shizuku para monitoreo completo."
-                  else -> "Modo seguro: inicia Shizuku para métricas PSS y auto-cierre."
-                },
+                shizuku.lastDiagnostic
+                  ?: when (shizuku.status) {
+                    ShizukuStatus.CONNECTED -> "Permiso concedido. Vinculando servicio Shizuku…"
+                    ShizukuStatus.NO_PERMISSION -> "Concede permiso a Shizuku para leer RAM por proceso."
+                    ShizukuStatus.NOT_INSTALLED -> "Modo seguro: instala Shizuku para monitoreo completo."
+                    else -> "Modo seguro: inicia Shizuku para métricas PSS y auto-cierre."
+                  },
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f),
             )
           }
-          if (shizuku.status == ShizukuStatus.NO_PERMISSION) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
             TextButton(
-              onClick = onRequestShizukuPermission,
-              modifier = Modifier.testTag("grant_shizuku_button"),
+              onClick = onTestAndStartShizuku,
+              enabled = !shizuku.isTesting,
+              modifier = Modifier.testTag("test_start_shizuku_button"),
             ) {
-              Text("Permitir", color = statusColor, fontWeight = FontWeight.SemiBold)
+              if (shizuku.isTesting) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(14.dp),
+                  strokeWidth = 2.dp,
+                  color = statusColor,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Probando…", color = statusColor, fontWeight = FontWeight.SemiBold)
+              } else {
+                Icon(
+                  imageVector = Icons.Rounded.PlayArrow,
+                  contentDescription = null,
+                  tint = statusColor,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("Probar y empezar", color = statusColor, fontWeight = FontWeight.SemiBold)
+              }
             }
-          } else {
-            TextButton(
-              onClick = onOpenShizukuApp,
-              modifier = Modifier.testTag("open_shizuku_button"),
-            ) {
-              Text("Abrir Shizuku", color = statusColor, fontWeight = FontWeight.SemiBold)
+            if (shizuku.status == ShizukuStatus.NO_PERMISSION) {
+              TextButton(
+                onClick = onRequestShizukuPermission,
+                modifier = Modifier.testTag("grant_shizuku_button"),
+              ) {
+                Text("Permitir", color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            } else {
+              TextButton(
+                onClick = onOpenShizukuApp,
+                modifier = Modifier.testTag("open_shizuku_button"),
+              ) {
+                Text("Abrir Shizuku", color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
           }
         }

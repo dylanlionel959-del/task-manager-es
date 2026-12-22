@@ -231,6 +231,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     app.shizukuManager.requestPermission()
   }
 
+  fun testAndStartShizuku() {
+    viewModelScope.launch {
+      val resultMsg = app.shizukuManager.testAndStart()
+      app.emitMessage(resultMsg)
+      app.sampleOnce()
+    }
+  }
+
   fun openShizukuApp() {
     if (!app.shizukuManager.openShizukuApp()) {
       app.emitMessage("Shizuku no está instalado en este dispositivo.")

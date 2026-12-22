@@ -19,10 +19,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.ThemeMode
+import com.example.shizuku.ShizukuStatus
 import com.example.ui.TaskUiState
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.TaskManagerTheme
@@ -46,6 +49,8 @@ import com.example.ui.theme.TaskManagerTheme
 @Composable
 fun SettingsScreen(
   uiState: TaskUiState,
+  onTestAndStartShizuku: () -> Unit,
+  onOpenShizukuApp: () -> Unit,
   onOpenLimitsManager: () -> Unit,
   onOpenHistory: () -> Unit,
   onOpenWhitelist: () -> Unit,
@@ -59,6 +64,7 @@ fun SettingsScreen(
   val palette = TaskManagerTheme.palette
   val scrollState = rememberScrollState()
   val activeRulesCount = uiState.rules.count { it.enabled }
+  val shizuku = uiState.shizuku
 
   Column(
     modifier =
@@ -67,6 +73,56 @@ fun SettingsScreen(
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    // Shizuku diagnostic & start card
+    SettingsCard(
+      icon = Icons.Rounded.PlayArrow,
+      title = "Servicio Shizuku",
+      subtitle =
+        shizuku.lastDiagnostic
+          ?: when {
+            shizuku.status == ShizukuStatus.CONNECTED && shizuku.serviceBound ->
+              "Conectado y funcionando (UID ${shizuku.privilegedUid ?: "?"} · v${shizuku.version ?: "?"})."
+            shizuku.status == ShizukuStatus.CONNECTED ->
+              "Permiso concedido. Pulsa 'Probar y empezar' para vincular el servicio."
+            shizuku.status == ShizukuStatus.NO_PERMISSION ->
+              "Shizuku está activo, falta conceder el permiso."
+            shizuku.status == ShizukuStatus.NOT_INSTALLED ->
+              "Shizuku no está instalado en este dispositivo."
+            else -> "Shizuku no está iniciado todavía."
+          },
+    ) {
+      Button(
+        onClick = onTestAndStartShizuku,
+        enabled = !shizuku.isTesting,
+        modifier = Modifier.fillMaxWidth().testTag("settings_test_start_shizuku_button"),
+      ) {
+        if (shizuku.isTesting) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.onPrimary,
+          )
+          Spacer(Modifier.width(8.dp))
+          Text("Probando conexión…")
+        } else {
+          Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text("Probar y empezar")
+        }
+      }
+      Spacer(Modifier.height(8.dp))
+      OutlinedButton(
+        onClick = onOpenShizukuApp,
+        modifier = Modifier.fillMaxWidth().testTag("settings_open_shizuku_button"),
+      ) {
+        Text("Abrir app Shizuku")
+      }
+    }
+
     // Prominent section: Límites de RAM por app/juego
     SettingsCard(
       icon = Icons.Rounded.Speed,

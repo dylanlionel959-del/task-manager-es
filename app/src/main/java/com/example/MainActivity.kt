@@ -19,4 +19,9 @@ class MainActivity : ComponentActivity() {
       TaskManagerRoot(viewModel = viewModel)
     }
   }
+
+  override fun onResume() {
+    super.onResume()
+    viewModel.refreshNow()
+  }
 }

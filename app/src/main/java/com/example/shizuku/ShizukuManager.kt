@@ -9,6 +9,7 @@ import android.os.IBinder
 import com.example.BuildConfig
 import com.example.IShizukuTaskService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,9 @@ data class ShizukuSnapshot(
   val serviceBound: Boolean = false,
   val privilegedUid: Int? = null,
   val version: Int? = null,
+  val isTesting: Boolean = false,
   val lastError: String? = null,
+  val lastDiagnostic: String? = null,
 )
 
 class ShizukuManager(private val context: Context) {
@@ -54,11 +57,13 @@ class ShizukuManager(private val context: Context) {
       override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
         if (service != null && service.pingBinder()) {
           userService = IShizukuTaskService.Stub.asInterface(service)
+          bindingRequested = true
           _snapshot.value =
             _snapshot.value.copy(
               status = ShizukuStatus.CONNECTED,
               serviceBound = true,
               lastError = null,
+              lastDiagnostic = "Servicio privilegiado vinculado correctamente.",
             )
         }
       }
@@ -81,6 +86,7 @@ class ShizukuManager(private val context: Context) {
         ShizukuSnapshot(
           status = if (isShizukuInstalled()) ShizukuStatus.DISCONNECTED else ShizukuStatus.NOT_INSTALLED,
           serviceBound = false,
+          lastDiagnostic = "La conexión con Shizuku se detuvo. Pulsa 'Probar y empezar'.",
         )
     }
 
@@ -89,12 +95,13 @@ class ShizukuManager(private val context: Context) {
       if (requestCode == REQUEST_CODE_SHIZUKU) {
         if (grantResult == PackageManager.PERMISSION_GRANTED) {
           refreshStatus()
-          bindServiceIfReady()
+          bindServiceIfReady(forceRebind = true)
         } else {
           _snapshot.value =
             _snapshot.value.copy(
               status = ShizukuStatus.NO_PERMISSION,
               lastError = "Permiso de Shizuku denegado.",
+              lastDiagnostic = "Permiso denegado. Vuelve a pulsar 'Probar y empezar' o autoriza en Shizuku.",
             )
         }
       }
@@ -137,20 +144,32 @@ class ShizukuManager(private val context: Context) {
 
   fun refreshStatus() {
     if (!isShizukuInstalled()) {
-      _snapshot.value = ShizukuSnapshot(status = ShizukuStatus.NOT_INSTALLED)
+      _snapshot.value =
+        _snapshot.value.copy(
+          status = ShizukuStatus.NOT_INSTALLED,
+          serviceBound = false,
+          isTesting = false,
+        )
       return
     }
     val binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
     if (!binderAlive) {
-      _snapshot.value = ShizukuSnapshot(status = ShizukuStatus.DISCONNECTED)
+      userService = null
+      bindingRequested = false
+      _snapshot.value =
+        _snapshot.value.copy(
+          status = ShizukuStatus.DISCONNECTED,
+          serviceBound = false,
+        )
       return
     }
 
     val preV11 = runCatching { Shizuku.isPreV11() }.getOrDefault(false)
     if (preV11) {
       _snapshot.value =
-        ShizukuSnapshot(
+        _snapshot.value.copy(
           status = ShizukuStatus.DISCONNECTED,
+          serviceBound = false,
           lastError = "Se requiere Shizuku v11 o superior.",
         )
       return
@@ -162,21 +181,168 @@ class ShizukuManager(private val context: Context) {
     val uid = runCatching { Shizuku.getUid() }.getOrNull()
 
     if (permission == PackageManager.PERMISSION_GRANTED) {
+      val boundNow = userService?.asBinder()?.pingBinder() == true
       _snapshot.value =
         _snapshot.value.copy(
           status = ShizukuStatus.CONNECTED,
+          serviceBound = boundNow,
           privilegedUid = uid,
           version = version,
           lastError = null,
         )
-      bindServiceIfReady()
+      if (!boundNow) {
+        userService = null
+        bindingRequested = false
+        bindServiceIfReady(forceRebind = false)
+      }
     } else {
+      userService = null
+      bindingRequested = false
       _snapshot.value =
-        ShizukuSnapshot(
+        _snapshot.value.copy(
           status = ShizukuStatus.NO_PERMISSION,
+          serviceBound = false,
           privilegedUid = uid,
           version = version,
         )
+    }
+  }
+
+  /**
+   * Real diagnostic & start sequence:
+   * 1. Ensures listeners are active.
+   * 2. Checks Shizuku installation and pings binder (with short retries).
+   * 3. Checks permission and requests it if missing.
+   * 4. Rebinds UserService and verifies a live /proc/meminfo read.
+   */
+  suspend fun testAndStart(): String = withContext(Dispatchers.IO) {
+    _snapshot.value = _snapshot.value.copy(isTesting = true, lastError = null, lastDiagnostic = "Comprobando Shizuku…")
+    try {
+      start()
+      if (!isShizukuInstalled()) {
+        val msg = "Shizuku no está instalado. Instálalo primero (moe.shizuku.privileged.api)."
+        _snapshot.value =
+          _snapshot.value.copy(
+            status = ShizukuStatus.NOT_INSTALLED,
+            serviceBound = false,
+            isTesting = false,
+            lastError = msg,
+            lastDiagnostic = msg,
+          )
+        return@withContext msg
+      }
+
+      var binderAlive = false
+      for (attempt in 0 until 4) {
+        binderAlive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (binderAlive) break
+        delay(350L)
+      }
+
+      if (!binderAlive) {
+        val msg = "Shizuku está instalado pero su servicio no está iniciado. Abre Shizuku, pulsa Iniciar (ADB/Depuración inalámbrica) y vuelve a probar."
+        _snapshot.value =
+          _snapshot.value.copy(
+            status = ShizukuStatus.DISCONNECTED,
+            serviceBound = false,
+            isTesting = false,
+            lastError = msg,
+            lastDiagnostic = msg,
+          )
+        return@withContext msg
+      }
+
+      val preV11 = runCatching { Shizuku.isPreV11() }.getOrDefault(false)
+      if (preV11) {
+        val msg = "Se requiere Shizuku v11 o superior."
+        _snapshot.value =
+          _snapshot.value.copy(
+            status = ShizukuStatus.DISCONNECTED,
+            isTesting = false,
+            lastError = msg,
+            lastDiagnostic = msg,
+          )
+        return@withContext msg
+      }
+
+      val version = runCatching { Shizuku.getVersion() }.getOrNull()
+      val uid = runCatching { Shizuku.getUid() }.getOrNull()
+      val permission =
+        runCatching { Shizuku.checkSelfPermission() }.getOrDefault(PackageManager.PERMISSION_DENIED)
+
+      if (permission != PackageManager.PERMISSION_GRANTED) {
+        withContext(Dispatchers.Main) {
+          runCatching { Shizuku.requestPermission(REQUEST_CODE_SHIZUKU) }
+        }
+        val msg = "Shizuku sí está activo (v${version ?: "?"}). Acepta el permiso solicitado y pulsa de nuevo 'Probar y empezar'."
+        _snapshot.value =
+          _snapshot.value.copy(
+            status = ShizukuStatus.NO_PERMISSION,
+            serviceBound = false,
+            privilegedUid = uid,
+            version = version,
+            isTesting = false,
+            lastDiagnostic = msg,
+          )
+        return@withContext msg
+      }
+
+      // Permission is granted: force a clean bind of UserService
+      withContext(Dispatchers.Main) { bindServiceIfReady(forceRebind = true) }
+
+      var connected = false
+      for (i in 0 until 12) {
+        if (userService?.asBinder()?.pingBinder() == true) {
+          connected = true
+          break
+        }
+        delay(250L)
+      }
+
+      if (!connected) {
+        val msg = "Permiso concedido, pero UserService tardó en responder. Intenta pulsar 'Probar y empezar' otra vez."
+        _snapshot.value =
+          _snapshot.value.copy(
+            status = ShizukuStatus.CONNECTED,
+            serviceBound = false,
+            privilegedUid = uid,
+            version = version,
+            isTesting = false,
+            lastError = msg,
+            lastDiagnostic = msg,
+          )
+        return@withContext msg
+      }
+
+      val testMem = runCatching { userService?.readProcMemInfo() }.getOrNull()
+      val ok = !testMem.isNullOrBlank()
+      val msg =
+        if (ok) {
+          "Conectado y funcionando (UID ${uid ?: "?"} · Shizuku v${version ?: "?"}). Monitoreo iniciado."
+        } else {
+          "Vinculado, pero la lectura de /proc/meminfo devolvió vacío. Verifica los permisos de Shizuku."
+        }
+
+      _snapshot.value =
+        _snapshot.value.copy(
+          status = ShizukuStatus.CONNECTED,
+          serviceBound = ok,
+          privilegedUid = uid,
+          version = version,
+          isTesting = false,
+          lastError = if (ok) null else msg,
+          lastDiagnostic = msg,
+        )
+      return@withContext msg
+    } catch (e: Throwable) {
+      val msg = "Error al probar Shizuku: ${e.localizedMessage ?: e.javaClass.simpleName}"
+      _snapshot.value =
+        _snapshot.value.copy(
+          isTesting = false,
+          lastError = msg,
+          lastDiagnostic = msg,
+        )
+      return@withContext msg
     }
   }
 
@@ -188,6 +354,7 @@ class ShizukuManager(private val context: Context) {
       }
       if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
         refreshStatus()
+        bindServiceIfReady(forceRebind = true)
         return
       }
       if (Shizuku.shouldShowRequestPermissionRationale()) {
@@ -217,8 +384,14 @@ class ShizukuManager(private val context: Context) {
     }
   }
 
-  private fun bindServiceIfReady() {
-    if (userService != null || bindingRequested) return
+  private fun bindServiceIfReady(forceRebind: Boolean) {
+    if (!forceRebind && userService?.asBinder()?.pingBinder() == true) return
+    if (forceRebind) {
+      runCatching { Shizuku.unbindUserService(userServiceArgs, serviceConnection, true) }
+      userService = null
+      bindingRequested = false
+    }
+    if (bindingRequested) return
     try {
       if (
         Shizuku.pingBinder() &&
