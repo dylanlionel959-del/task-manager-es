@@ -13,7 +13,7 @@ android {
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.shizukutaskmanager.kqzvxr"
+    applicationId = "com.maxr3.taskmanager"
     minSdk = 24
     targetSdk = 37
     versionCode = 1
