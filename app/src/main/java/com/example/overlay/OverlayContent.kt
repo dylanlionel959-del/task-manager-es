@@ -25,12 +25,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Minimize
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.HorizontalDivider
@@ -201,7 +201,7 @@ fun FloatingMiniTaskManagerWindow(
           }
           IconButton(onClick = onOpenFullApp) {
             Icon(
-              imageVector = Icons.Rounded.OpenInNew,
+              imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
               contentDescription = "Abrir app completa",
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.size(16.dp),

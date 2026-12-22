@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.ListAlt
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.TableRows
-import androidx.compose.material.icons.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,15 +81,15 @@ private val NAV_ITEMS =
     NavDestination(
       MainTab.PERFORMANCE,
       "Rendimiento",
-      Icons.Rounded.ShowChart,
-      Icons.Outlined.ShowChart,
+      Icons.AutoMirrored.Rounded.ShowChart,
+      Icons.AutoMirrored.Outlined.ShowChart,
       "nav_performance",
     ),
     NavDestination(
       MainTab.DETAILS,
       "Detalles",
-      Icons.Rounded.ListAlt,
-      Icons.Outlined.ListAlt,
+      Icons.AutoMirrored.Rounded.ListAlt,
+      Icons.AutoMirrored.Outlined.ListAlt,
       "nav_details",
     ),
     NavDestination(
