@@ -1,0 +1,6 @@
+{
+  "name": "Shizuku Task Manager",
+  "description": "Administrador de tareas estilo Windows 11 para Android con Shizuku, monitoreo de RAM en tiempo real, límites por app y ventana flotante.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

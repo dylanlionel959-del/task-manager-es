@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Shizuku Task Manager</string>
+    <string name="tab_processes">Procesos</string>
+    <string name="tab_performance">Rendimiento</string>
+    <string name="tab_details">Detalles</string>
+    <string name="tab_settings">Configuración</string>
+    <string name="shizuku_connected">Conectado</string>
+    <string name="shizuku_no_permission">Sin permiso</string>
+    <string name="shizuku_disconnected">Desconectado</string>
+    <string name="action_grant_permission">Permitir</string>
+    <string name="action_open_shizuku">Abrir Shizuku</string>
+    <string name="action_end_task">Finalizar tarea</string>
+    <string name="action_end_short">Finalizar</string>
+    <string name="overlay_channel_name">Monitor flotante de RAM</string>
+    <string name="overlay_channel_desc">Mantiene activo el botón y la ventana flotante de Shizuku Task Manager.</string>
+    <string name="overlay_notification_title">Shizuku Task Manager activo</string>
+</resources>
