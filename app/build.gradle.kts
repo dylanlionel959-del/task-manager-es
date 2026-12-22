@@ -9,7 +9,7 @@ plugins {
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.maxr3.taskmanager"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
